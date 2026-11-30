@@ -1,0 +1,40 @@
+name: Sync CTSG build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/sync-ctsg.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: maximehp/ctsg
+          ref: main
+          path: .ctsg-source
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build CTSG
+        working-directory: .ctsg-source
+        run: |
+          npm ci
+          npm run build:pages
+      - name: Publish compiled files to portfolio repository
+        run: |
+          rsync -a --delete .ctsg-source/pages-dist/ ctsg/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- ctsg
+          if ! git diff --cached --quiet; then
+            git commit -m "Sync CTSG compiled site"
+            git push origin HEAD:main
+          fi
